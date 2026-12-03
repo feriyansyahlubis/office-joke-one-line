@@ -23,13 +23,15 @@ or empty-coffee-pot material.
 
 1. **Gate validation before writing** — the joke is checked against the
    competition gate first: 1–200 characters, not whitespace-only, exactly
-   one line (no CR/LF), and it must round-trip through strict UTF-8
-   decoding (a lone surrogate would fail the gate).
+   one line (no CR/LF), no leading/trailing whitespace padding, no control
+   or invisible format characters, and it must round-trip through strict
+   UTF-8 decoding (a lone surrogate would fail the gate).
 2. **Write** — the UTF-8 bytes are written to `/output/entry.txt`
    (the directory is created if needed).
 3. **Read-back verification after writing** — the file is read back and
-   compared byte-for-byte with the intended bytes, then decoded with a
-   fatal UTF-8 decoder and compared again, so a trailing newline, BOM, or
+   compared byte-for-byte with the intended bytes, its size is checked
+   against the expected byte length, then it is decoded with a fatal
+   UTF-8 decoder and compared again, so a trailing newline, BOM, or
    encoding slip can never reach the judge silently.
 
 The output path honours `OUTPUT_PATH` for local testing; the default is

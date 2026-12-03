@@ -13,7 +13,7 @@
  * the competition path /output/entry.txt.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const JOKE =
@@ -31,13 +31,24 @@ function validateGate(joke: string): void {
   if (length < 1 || length > 200) {
     fail(`length ${length} is outside the 1–200 character gate`);
   }
-  // Not whitespace-only.
+  // Not whitespace-only, and no leading/trailing whitespace padding
+  // (every character of a 200-char budget must work for the joke).
   if (joke.trim().length === 0) {
     fail("text is only whitespace");
+  }
+  if (joke !== joke.trim()) {
+    fail("text has leading or trailing whitespace");
   }
   // Exactly one line: no CR or LF anywhere.
   if (/[\r\n]/.test(joke)) {
     fail("text contains a line break");
+  }
+  // No control characters or invisible format characters: they are
+  // invisible to a reader, count against the budget, and could make the
+  // entry look different to the gate than to the judge.
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u202a-\u202e\u2060\ufeff]/.test(joke)) {
+    fail("text contains a control or invisible character");
   }
   // Must be encodable as UTF-8 (a lone surrogate would break the gate).
   const bytes = Buffer.from(joke, "utf8");
@@ -56,6 +67,13 @@ function main(): void {
 
   // Read-back verification: the file on disk must be byte-identical to
   // what we intended to write, with no trailing newline or BOM added.
+  // The size check catches any extra bytes even if the content compare
+  // were ever skipped; the byte compare catches any substitution.
+  if (statSync(OUTPUT_PATH).size !== bytes.length) {
+    fail(
+      `read-back size ${statSync(OUTPUT_PATH).size} differs from intended ${bytes.length} bytes`,
+    );
+  }
   const onDisk = readFileSync(OUTPUT_PATH);
   if (!onDisk.equals(bytes)) {
     fail("read-back bytes differ from the intended joke");
